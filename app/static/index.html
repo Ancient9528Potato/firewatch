@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FireWatch Alberta — Pre-Season Benchmark</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --ink:#1a1410; --muted:#7a6f64; --line:#e7e0d6; --bg:#f7f4ee; --card:#fff;
+  --fire:#c0392b; --light:#2f6fa8; --human:#d98324; --ind:#8a7a64;
+  --flag:#a93226; --flagbg:#fbeae8; --ok:#3a7d44; --okbg:#eaf6ec;
+  --shadow:0 1px 3px rgba(0,0,0,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14.5px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);}
+a{color:var(--light)}
+.wrap{max-width:1200px;margin:0 auto;padding:22px 20px 60px}
+
+/* header */
+header{border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end}
+header h1{font-size:24px;letter-spacing:-.4px}
+header .sub{color:var(--muted);font-size:13px}
+
+/* scope bar */
+.scopebar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;font-size:11.5px}
+.scopebar span{background:#efe8dd;border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:#5b5147}
+.scopebar .warn{background:var(--flagbg);border-color:#e8c4bf;color:var(--flag)}
+
+/* headline */
+.headline{background:linear-gradient(180deg,#fff,#fdf8f3);border:1px solid var(--line);border-left:4px solid var(--fire);
+  border-radius:10px;padding:14px 18px;margin-bottom:20px;box-shadow:var(--shadow)}
+.headline h2{font-size:16px;margin-bottom:5px}
+.headline p{font-size:13px;color:#5b5147}
+.headline b{color:var(--fire)}
+
+/* tabs */
+.tabs{display:flex;gap:4px;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:0}
+.tab{padding:8px 16px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-radius:6px 6px 0 0;border:1px solid transparent;border-bottom:none;background:transparent}
+.tab:hover{color:var(--ink);background:#f0ece4}
+.tab.on{color:var(--ink);background:var(--card);border-color:var(--line);border-bottom:1px solid var(--card);margin-bottom:-1px}
+.tabpanel{display:none}
+.tabpanel.on{display:block}
+
+/* layout cols */
+.cols{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+@media(max-width:800px){.cols{grid-template-columns:1fr}}
+
+/* section labels */
+h3.sect{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:9px;font-weight:700}
+
+/* watch list */
+.wl{display:flex;flex-direction:column;gap:6px}
+.region-item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:var(--shadow);transition:border-color .15s}
+.region-item:hover{border-color:#c9bdac}
+.region-item.sel{outline:2px solid var(--ink)}
+.region-item.flag-h{border-left:3px solid var(--flag)}
+.region-item .nm{font-weight:600;font-size:13px;flex:1}
+.region-item .rr{font-size:11px;color:var(--muted);text-align:right;line-height:1.3}
+.region-item .rr b{font-size:12.5px;color:var(--ink)}
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;margin-left:3px}
+.badge-h{background:var(--flagbg);color:var(--flag)}
+.badge-c{background:#eaf2fa;color:var(--light)}
+
+/* detail card */
+.detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;box-shadow:var(--shadow)}
+.detail h2{font-size:20px;margin-bottom:2px}
+.detail .loc{color:var(--muted);font-size:12px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:13px;margin-bottom:16px}
+.stat .v{font-size:21px;font-weight:700;line-height:1.05}
+.stat .l{font-size:11px;color:var(--muted);margin-top:2px}
+.stat .n{font-size:10px;color:#b3a896}
+
+/* cause bars */
+.cause-row{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:12px}
+.cause-row .lbl{width:135px;text-align:right;color:#5b5147;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cause-row .track{flex:1;background:#f0ece4;border-radius:3px;height:14px;overflow:hidden}
+.cause-row .bar{height:14px}
+.cause-row .pct{width:90px;font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px}
+
+/* charts */
+.chart-wrap{position:relative;height:220px;margin-top:10px}
+.chart-wrap-tall{position:relative;height:280px;margin-top:10px}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
+
+/* null note */
+.nullnote{font-size:11.5px;color:var(--flag);background:var(--flagbg);border-radius:6px;padding:5px 10px;margin-top:8px}
+.oknote{font-size:11.5px;color:var(--ok);background:var(--okbg);border-radius:6px;padding:5px 10px;margin-top:8px}
+
+/* AI skill panels */
+.skill-panel{margin-top:16px}
+.skill-btn{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border:none;border-radius:7px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s}
+.skill-btn:hover{opacity:.85}
+.skill-btn .icon{font-size:15px}
+.skill-btn.secondary{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.skill-btn.secondary:hover{background:#f5f0e8}
+.skill-output{margin-top:12px;background:#fdf9f5;border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.65;white-space:pre-wrap;display:none}
+.skill-output.show{display:block}
+.skill-output h3{font-size:13.5px;margin-bottom:8px}
+
+/* recommend list */
+.rec-list{list-style:none}
+.rec-list li{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.rec-list li:last-child{border-bottom:none}
+.rec-rank{font-weight:700;width:22px;color:var(--muted);font-size:12px}
+.rec-name{flex:1;font-weight:600}
+.rec-score{font-size:11px;color:var(--muted)}
+.rec-lever{font-size:11px;color:#5b5147;font-style:italic}
+
+/* confidence tiers */
+.tier-A{color:var(--ok);font-weight:700}
+.tier-B{color:#7a6030;font-weight:700}
+.tier-C{color:var(--flag);font-weight:700}
+.tier-D{color:#888;font-weight:700}
+
+/* cross-region */
+.co-spike-year{display:inline-block;background:#ffe8cc;border:1px solid #f0c060;border-radius:4px;padding:1px 7px;font-size:12px;margin:2px}
+
+/* override log */
+.log-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+.log-table th{text-align:left;border-bottom:1px solid var(--line);padding:5px 8px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.log-table td{padding:5px 8px;border-bottom:1px solid #f0ece4;vertical-align:top}
+.log-empty{color:var(--muted);font-size:13px;padding:10px 0}
+.override-form input,.override-form textarea,.override-form select{width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;margin-bottom:8px}
+.override-form textarea{min-height:60px;resize:vertical}
+.alert{padding:8px 12px;border-radius:6px;font-size:12.5px;margin-top:8px}
+.alert.success{background:var(--okbg);color:var(--ok)}
+.alert.error{background:var(--flagbg);color:var(--flag)}
+
+/* loading */
+.loading{color:var(--muted);font-size:13px;padding:12px 0;text-align:center}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* rec grid */
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.rec-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>FireWatch Alberta</h1>
+    <div class="sub">Pre-Season Regional Benchmark · 2006–2025</div>
+  </div>
+  <div class="sub" id="total-fires-header"></div>
+</header>
+
+<div class="scopebar">
+  <span>FPA-only — Mutual Aid fires outside the Forest Protection Area excluded</span>
+  <span>20-yr mean annual baseline · flag threshold 1.3×</span>
+  <span class="warn" id="flagged-count-badge"></span>
+</div>
+
+<div class="headline">
+  <h2 id="headline-title">Loading…</h2>
+  <p id="headline-text"></p>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab on" data-tab="overview">Overview</div>
+  <div class="tab" data-tab="trend">Annual Trend</div>
+  <div class="tab" data-tab="recommend">Recommend</div>
+  <div class="tab" data-tab="cross">Cross-Region</div>
+  <div class="tab" data-tab="anomaly">Anomaly</div>
+  <div class="tab" data-tab="log">Override Log</div>
+</div>
+
+<!-- TAB: OVERVIEW -->
+<div class="tabpanel on" id="tab-overview">
+  <div class="cols">
+
+    <!-- Watch list -->
+    <div>
+      <h3 class="sect">Watch List — All 10 Forest Areas</h3>
+      <div class="wl" id="watchlist"></div>
+    </div>
+
+    <!-- Detail -->
+    <div class="detail" id="detail-panel">
+      <div class="loading"><span class="spinner"></span>Select a region</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- TAB: TREND -->
+<div class="tabpanel" id="tab-trend">
+  <div class="card">
+    <h3 class="sect">Province-wide Annual Trend · 2006–2025</h3>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:4px">
+      Dual axis: fire count (left) and total hectares burned (right). Dashed line marks 2012 cause reclassification.
+    </p>
+    <div class="chart-wrap-tall"><canvas id="trend-chart"></canvas></div>
+    <div class="nullnote" style="margin-top:10px">
+      ⚠ 2012 reclassification: Agriculture &amp; Government split out of Resident/Other Industry. Cause trends crossing this year are not directly comparable.
+    </div>
+    <div style="margin-top:14px">
+      <h3 class="sect">Count vs. Area — The Distribution Story</h3>
+      <p id="dist-story" style="font-size:13px;line-height:1.6;color:#5b5147"></p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3 class="sect">Per-Region Annual Hectares (select region)</h3>
+    <select id="region-trend-sel" style="margin-bottom:10px;padding:5px 10px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff"></select>
+    <div class="chart-wrap"><canvas id="region-trend-chart"></canvas></div>
+  </div>
+</div>
+
+<!-- TAB: RECOMMEND -->
+<div class="tabpanel" id="tab-recommend">
+  <div class="card" style="margin-bottom:16px">
+    <h3 class="sect">Recommendation Engine</h3>
+    <p style="font-size:13px;color:#5b5147;margin-bottom:12px">
+      Scores all 10 areas on 4 dimensions: hectares ratio (40%), count ratio (15%), cause lever (30%), response-lag (15%).
+      Produces two separate ranked lists — deployment vs prevention — for analyst approval.
+    </p>
+    <button class="skill-btn" id="run-recommend-btn">
+      <span class="icon">⚡</span> Run Recommendation
+    </button>
+  </div>
+  <div id="recommend-output" style="display:none">
+    <div class="rec-grid">
+      <div class="card">
+        <h3 class="sect">Deployment Priority</h3>
+        <p style="font-size:11.5px;color:var(--muted);margin-bottom:10px">Initial Attack crew / air tanker pre-positioning</p>
+        <ul class="rec-list" id="deploy-list"></ul>
+      </div>
+      <div class="card">
+        <h3 class="sect">Prevention Priority</h3>
+        <p style="font-size:11.5px;color:var(--muted);margin-bottom:10px">Fire bans · public education · industry restrictions</p>
+        <ul class="rec-list" id="prevent-list"></ul>
+      </div>
+    </div>
+    <div class="nullnote" style="margin-top:12px" id="rec-disclosure"></div>
+    <div style="margin-top:12px;font-size:12px;color:var(--muted)">
+      <b>Override rule:</b> any change to this ranking must be logged in the Override Log tab with analyst name, original flag, and reason. No log = no change.
+    </div>
+  </div>
+</div>
+
+<!-- TAB: CROSS-REGION -->
+<div class="tabpanel" id="tab-cross">
+  <div class="card">
+    <h3 class="sect">Cross-Region Pattern — Are Two Areas Spiking Together?</h3>
+    <p style="font-size:13px;color:#5b5147;margin-bottom:12px">
+      Detects whether co-spikes across two forest areas are systematic or coincidence.
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      <div>
+        <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Region A</label>
+        <select id="cross-a" style="padding:6px 10px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff"></select>
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Region B</label>
+        <select id="cross-b" style="padding:6px 10px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff"></select>
+      </div>
+      <button class="skill-btn" id="run-cross-btn">
+        <span class="icon">🔍</span> Analyse
+      </button>
+    </div>
+    <div id="cross-output" style="display:none">
+      <div class="card" style="margin-top:10px;background:#fdf9f5">
+        <p id="cross-interpretation" style="font-size:13.5px;line-height:1.65;margin-bottom:10px"></p>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Co-spike years (both areas ≥1.3× own mean):</div>
+          <div id="cross-cospikes"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Spike years — Region A</div>
+            <div id="cross-spikes-a" style="font-size:12px"></div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Spike years — Region B</div>
+            <div id="cross-spikes-b" style="font-size:12px"></div>
+          </div>
+        </div>
+        <div class="nullnote" style="margin-top:10px" id="cross-note"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: ANOMALY -->
+<div class="tabpanel" id="tab-anomaly">
+  <div class="card">
+    <h3 class="sect">Anomaly Characterisation — Any Year 2006–2025</h3>
+    <p style="font-size:13px;color:#5b5147;margin-bottom:12px">
+      Reads across fire count, hectares, driver regions, and size distribution simultaneously.
+    </p>
+    <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:12px">
+      <div>
+        <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Year</label>
+        <select id="anomaly-year" style="padding:6px 10px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:#fff"></select>
+      </div>
+      <button class="skill-btn" id="run-anomaly-btn">
+        <span class="icon">📊</span> Characterise
+      </button>
+    </div>
+    <div id="anomaly-output" style="display:none">
+      <div class="card" style="background:#fdf9f5;margin-top:8px">
+        <p id="anomaly-char" style="font-size:13.5px;line-height:1.65;margin-bottom:12px"></p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Driver regions (≥2× own mean ha)</div>
+            <div id="anomaly-drivers" style="font-size:13px"></div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em">Ambient regions (above mean)</div>
+            <div id="anomaly-ambient" style="font-size:13px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: LOG -->
+<div class="tabpanel" id="tab-log">
+  <div class="card" style="margin-bottom:16px">
+    <h3 class="sect">Override Log — Immutable Audit Trail</h3>
+    <p style="font-size:13px;color:#5b5147;margin-bottom:12px">
+      Any change to a flag, threshold, or recommendation must be logged here. Entries cannot be edited or deleted.
+    </p>
+    <div id="log-entries"></div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+    <h3 class="sect">Add Override Entry</h3>
+    <div class="override-form">
+      <input type="text" id="log-analyst" placeholder="Analyst name *">
+      <input type="text" id="log-session" placeholder="Session / date *">
+      <input type="text" id="log-field" placeholder="Changed field (e.g. flag_h High Level, threshold 1.3×→1.5×) *">
+      <input type="text" id="log-original" placeholder="Original flag / value *">
+      <textarea id="log-reason" placeholder="Reason (minimum 10 characters) *"></textarea>
+      <button class="skill-btn" id="log-submit-btn">Submit Override Entry</button>
+      <div id="log-alert" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .wrap -->
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let DATA = null;
+let selectedRegion = null;
+let trendChart = null;
+let regionTrendChart = null;
+
+const CAUSE_COLORS = {
+  Lightning: '#2f6fa8', Resident: '#d98324', Incendiary: '#a93226',
+  Recreation: '#5a9e6f', 'Power Line Industry': '#7b5ea7',
+  'Agriculture Industry': '#c07030', 'Forest Industry': '#4a8a6f',
+  'Oil & Gas Industry': '#8a6030', Undetermined: '#b3a896',
+  'Under Investigation': '#c9bdac', Restart: '#d0c8bc',
+  Government: '#7a9abc', Railroad: '#9a8a7c', 'Prescribed Fire': '#6aaa50',
+  'Other Industry': '#a09080',
+};
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+async function boot() {
+  const r = await fetch('/api/data');
+  DATA = await r.json();
+  buildHeader();
+  buildWatchList();
+  buildTrendChart();
+  buildRegionTrendSelector();
+  buildCrossSelectors();
+  buildAnomalyYears();
+  loadLog();
+  selectRegion(Object.keys(DATA.regions)[0]);
+}
+
+// ── Header ─────────────────────────────────────────────────────────────────
+function buildHeader() {
+  const prov = DATA.province;
+  document.getElementById('total-fires-header').textContent =
+    `${prov.total_fires.toLocaleString()} fires · ${(prov.total_ha/1e6).toFixed(2)}M ha · FPA 2006–2025`;
+  const flagged = Object.values(DATA.regions).filter(r => r.flag_h || r.flag_c).length;
+  document.getElementById('flagged-count-badge').textContent =
+    `⚠ ${flagged} of 10 areas flagged on hectares or count`;
+
+  // Headline story
+  const ha9 = Object.values(DATA.regions).filter(r => r.flag_h).length;
+  document.getElementById('headline-title').innerHTML =
+    `<b>${ha9} of 10</b> forest areas burned ≥1.3× their 20-yr mean — the crisis is in <b>area burned</b>, not fire count`;
+  document.getElementById('headline-text').innerHTML =
+    `2023–2025 mean annual: ${ha9} areas above norm on hectares, 0 above norm on fire count. ` +
+    `The top 1% of fires account for ~${prov.top1_share}% of all hectares burned. ` +
+    `<em>FPA-only; cost and forecast out of scope.</em>`;
+}
+
+// ── Watch List ─────────────────────────────────────────────────────────────
+function buildWatchList() {
+  const container = document.getElementById('watchlist');
+  const sorted = Object.entries(DATA.regions).sort((a,b) => b[1].ratio_h - a[1].ratio_h);
+  sorted.forEach(([name, rd]) => {
+    const el = document.createElement('div');
+    el.className = 'region-item' + (rd.flag_h ? ' flag-h' : '');
+    el.dataset.region = name;
+    const hBadge = rd.flag_h ? `<span class="badge badge-h">Ha ↑</span>` : '';
+    const cBadge = rd.flag_c ? `<span class="badge badge-c">Ct ↑</span>` : '';
+    el.innerHTML = `
+      <div class="nm">${name}${hBadge}${cBadge}</div>
+      <div class="rr"><b>${rd.ratio_h.toFixed(2)}×</b><br>ha ratio</div>
+    `;
+    el.addEventListener('click', () => selectRegion(name));
+    container.appendChild(el);
+  });
+}
+
+// ── Select Region ──────────────────────────────────────────────────────────
+function selectRegion(name) {
+  selectedRegion = name;
+  document.querySelectorAll('.region-item').forEach(el => {
+    el.classList.toggle('sel', el.dataset.region === name);
+  });
+  renderDetail(name);
+}
+
+function renderDetail(name) {
+  const rd = DATA.regions[name];
+  const prov = DATA.province;
+  const panel = document.getElementById('detail-panel');
+
+  const acFill = (100 - rd.ac_null).toFixed(1);
+  const tcFill = (100 - rd.tc_null).toFixed(1);
+  const lever = getLever(rd);
+  const leverLabel = LEVER_LABELS[lever];
+
+  // Escape years
+  const escapes = Object.entries(rd.annual_ha)
+    .filter(([y,ha]) => ha >= rd.mean_h * 2)
+    .sort((a,b) => b[1]-a[1])
+    .slice(0,5);
+
+  const escapesHtml = escapes.length
+    ? escapes.map(([y,ha]) => `<span class="co-spike-year">${y} (${fmtHa(ha)})</span>`).join(' ')
+    : '<em style="color:var(--muted)">None on record</em>';
+
+  // Causes
+  const causesHtml = rd.causes.map(c => {
+    const color = CAUSE_COLORS[c.cause] || '#b3a896';
+    const width = Math.max(c.pct, 0.3);
+    return `<div class="cause-row">
+      <div class="lbl">${c.cause}</div>
+      <div class="track"><div class="bar" style="width:${width}%;background:${color}"></div></div>
+      <div class="pct">${c.pct.toFixed(1)}% <span style="color:#c9bdac">(${c.n.toLocaleString()})</span></div>
+    </div>`;
+  }).join('');
+
+  panel.innerHTML = `
+    <h2>${name}</h2>
+    <div class="loc">Forest area · ${rd.count.toLocaleString()} fires 2006–2025 · ${rd.pct}% of FPA total</div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="v">${rd.count.toLocaleString()}</div>
+        <div class="l">Total fires</div>
+        <div class="n">${rd.pct}% of ${prov.total_fires.toLocaleString()}</div>
+      </div>
+      <div class="stat">
+        <div class="v">${fmtHa(rd.total_ha)}</div>
+        <div class="l">Total hectares</div>
+        <div class="n">FPA-only</div>
+      </div>
+      <div class="stat">
+        <div class="v">${rd.median_ha}</div>
+        <div class="l">Median fire (ha)</div>
+        <div class="n">p90: ${rd.p90_ha} ha</div>
+      </div>
+      <div class="stat">
+        <div class="v" style="color:${rd.flag_h?'var(--flag)':'inherit'}">${rd.ratio_h.toFixed(2)}×</div>
+        <div class="l">Ha ratio</div>
+        <div class="n">Rec ${fmtHa(rd.rec_h)} / Mean ${fmtHa(rd.mean_h)}</div>
+      </div>
+      <div class="stat">
+        <div class="v" style="color:${rd.flag_c?'var(--light)':'inherit'}">${rd.ratio_c.toFixed(2)}×</div>
+        <div class="l">Count ratio</div>
+        <div class="n">Rec ${Math.round(rd.rec_c)}/yr / Mean ${Math.round(rd.mean_c)}/yr</div>
+      </div>
+      <div class="stat">
+        <div class="v">${rd.lag_med}h</div>
+        <div class="l">Median lag</div>
+        <div class="n">${rd.lag_cov.toFixed(0)}% coverage</div>
+      </div>
+    </div>
+
+    ${rd.flag_h || rd.flag_c ? `<div class="nullnote">⚠ Above-norm: ${rd.flag_h?'hectares ratio '+rd.ratio_h.toFixed(2)+'× ':''}${rd.flag_c?'count ratio '+rd.ratio_c.toFixed(2)+'×':''}</div>` : '<div class="oknote">✓ Near or below 20-yr norm on both count and hectares</div>'}
+
+    <div style="margin:14px 0 6px">
+      <h3 class="sect">Cause Mix (GENERAL_CAUSE · fully populated)</h3>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">
+        Human-related (${rd.human_pct}%) = all causes except Lightning, Undetermined, Under Investigation, Restart.
+        Lightning: ${rd.lightning_pct}%.
+        <b>Planning lever: ${leverLabel}</b>
+      </div>
+      ${causesHtml}
+    </div>
+
+    <div class="nullnote">
+      ACTIVITY_CLASS ${acFill}% filled · TRUE_CAUSE ${tcFill}% filled · any cause-detail breakdown is ${acFill<50||tcFill<50?'<b>provisional (below 50%)</b>':'moderate confidence'}
+    </div>
+
+    <div style="margin-top:14px">
+      <h3 class="sect">Escape Years (≥2× region mean of ${fmtHa(rd.mean_h)})</h3>
+      <div style="margin-top:5px">${escapesHtml}</div>
+    </div>
+
+    <div class="skill-panel">
+      <h3 class="sect" style="margin-top:14px">AI Skills</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="skill-btn" onclick="runExplain('${name}')"><span class="icon">💡</span> Explain Flag</button>
+        <button class="skill-btn secondary" onclick="runConfidence('${name}')"><span class="icon">🎯</span> Confidence Tiers</button>
+        <button class="skill-btn secondary" onclick="runNarrative('${name}')"><span class="icon">📄</span> Director Brief</button>
+      </div>
+      <div class="skill-output" id="skill-out-explain"></div>
+      <div class="skill-output" id="skill-out-confidence"></div>
+      <div class="skill-output" id="skill-out-narrative"></div>
+    </div>
+  `;
+}
+
+// ── Skill: Explain Flag ────────────────────────────────────────────────────
+async function runExplain(region) {
+  const out = document.getElementById('skill-out-explain');
+  out.className = 'skill-output show';
+  out.textContent = '⏳ Running explain-flag skill…';
+  const r = await fetch(`/api/explain/${encodeURIComponent(region)}`);
+  const d = await r.json();
+  out.innerHTML = `<h3>Explain Flag — ${region}</h3><pre style="white-space:pre-wrap;font-family:inherit">${d.narrative}</pre>
+    <div style="margin-top:8px;font-size:11px;color:var(--muted)">${d.scope}</div>`;
+}
+
+// ── Skill: Confidence ──────────────────────────────────────────────────────
+async function runConfidence(region) {
+  const out = document.getElementById('skill-out-confidence');
+  out.className = 'skill-output show';
+  out.textContent = '⏳ Running confidence-qualification skill…';
+  const r = await fetch(`/api/confidence/${encodeURIComponent(region)}`);
+  const d = await r.json();
+  let html = `<h3>Confidence Tiers — ${region}</h3><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+    <tr><th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)">Field</th>
+        <th style="padding:4px 8px;border-bottom:1px solid var(--line)">Fill %</th>
+        <th style="padding:4px 8px;border-bottom:1px solid var(--line)">Tier</th>
+        <th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)">Note</th></tr>`;
+  d.findings.forEach(f => {
+    html += `<tr>
+      <td style="padding:4px 8px">${f.field}</td>
+      <td style="padding:4px 8px;text-align:center">${f.fill_pct}%</td>
+      <td style="padding:4px 8px;text-align:center"><span class="tier-${f.tier}">${f.tier}: ${f.label}</span></td>
+      <td style="padding:4px 8px;color:var(--muted)">${f.note}</td>
+    </tr>`;
+  });
+  html += `</table><p style="margin-top:8px;font-size:12px;color:#5b5147">${d.overall_note}</p>`;
+  out.innerHTML = html;
+  out.className = 'skill-output show';
+}
+
+// ── Skill: Narrative ───────────────────────────────────────────────────────
+async function runNarrative(region) {
+  const out = document.getElementById('skill-out-narrative');
+  out.className = 'skill-output show';
+  out.textContent = '⏳ Running narrative-claim skill…';
+  const r = await fetch(`/api/narrative/${encodeURIComponent(region)}`);
+  const d = await r.json();
+  // Render markdown-ish
+  const html = d.narrative
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/###\s*(.+)/g, '<h3 style="font-size:14px;margin:8px 0 4px">$1</h3>')
+    .replace(/^- (.+)$/gm, '<li style="margin-left:16px;margin-bottom:3px">$1</li>');
+  out.innerHTML = html;
+  out.className = 'skill-output show';
+}
+
+// ── Recommend ─────────────────────────────────────────────────────────────
+document.getElementById('run-recommend-btn').addEventListener('click', async () => {
+  const r = await fetch('/api/recommend');
+  const d = await r.json();
+  renderRecommend(d);
+  document.getElementById('recommend-output').style.display = 'block';
+});
+
+function renderRecommend(d) {
+  function renderList(listId, items, scoreKey) {
+    const ul = document.getElementById(listId);
+    ul.innerHTML = '';
+    items.forEach((item, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span class="rec-rank">${i+1}.</span>
+        <span class="rec-name">${item.region}${item.flag_h?'<span class="badge badge-h" style="margin-left:4px">Ha↑</span>':''}</span>
+        <span class="rec-score">score ${item[scoreKey].toFixed(3)} · ${item.ratio_h.toFixed(2)}× ha</span>
+        <span class="rec-lever">${item.lever_label}</span>
+      `;
+      ul.appendChild(li);
+    });
+  }
+  renderList('deploy-list', d.deployment, 'deployment_score');
+  renderList('prevent-list', d.prevention, 'prevention_score');
+  document.getElementById('rec-disclosure').textContent =
+    d.disclosure.scope + ' ' + d.disclosure.human_in_the_loop;
+}
+
+// ── Cross-Region ──────────────────────────────────────────────────────────
+function buildCrossSelectors() {
+  const regions = Object.keys(DATA.regions);
+  ['cross-a','cross-b'].forEach((id, idx) => {
+    const sel = document.getElementById(id);
+    regions.forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r; opt.textContent = r;
+      if (idx === 1 && r !== regions[0]) opt.selected = r === regions[1];
+      sel.appendChild(opt);
+    });
+  });
+}
+
+document.getElementById('run-cross-btn').addEventListener('click', async () => {
+  const a = document.getElementById('cross-a').value;
+  const b = document.getElementById('cross-b').value;
+  if (a === b) { alert('Select two different regions.'); return; }
+  const r = await fetch(`/api/cross-region?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+  const d = await r.json();
+  document.getElementById('cross-interpretation').textContent = d.interpretation;
+  document.getElementById('cross-note').textContent = d.note;
+  const csEl = document.getElementById('cross-cospikes');
+  csEl.innerHTML = d.co_spike_years.length
+    ? d.co_spike_years.map(y => `<span class="co-spike-year">${y}</span>`).join('')
+    : '<em style="color:var(--muted)">None</em>';
+  document.getElementById('cross-spikes-a').textContent = d.spike_years_a.join(', ') || 'None';
+  document.getElementById('cross-spikes-b').textContent = d.spike_years_b.join(', ') || 'None';
+  document.getElementById('cross-output').style.display = 'block';
+});
+
+// ── Anomaly ────────────────────────────────────────────────────────────────
+function buildAnomalyYears() {
+  const sel = document.getElementById('anomaly-year');
+  const years = Object.keys(DATA.province.annual_ha).sort().reverse();
+  years.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    if (y === '2023') opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+document.getElementById('run-anomaly-btn').addEventListener('click', async () => {
+  const year = document.getElementById('anomaly-year').value;
+  const r = await fetch(`/api/anomaly/${year}`);
+  const d = await r.json();
+  document.getElementById('anomaly-char').textContent = d.characterization;
+  document.getElementById('anomaly-drivers').innerHTML = d.driver_regions.length
+    ? d.driver_regions.map(x => `<div>${x.region}: <b>${x.ha.toLocaleString()} ha</b> (${x.ratio}× mean)</div>`).join('')
+    : '<em style="color:var(--muted)">None</em>';
+  document.getElementById('anomaly-ambient').innerHTML = d.ambient_regions.length
+    ? d.ambient_regions.map(x => `<div>${x.region}: ${x.ha.toLocaleString()} ha</div>`).join('')
+    : '<em style="color:var(--muted)">None</em>';
+  document.getElementById('anomaly-output').style.display = 'block';
+});
+
+// ── Override Log ───────────────────────────────────────────────────────────
+async function loadLog() {
+  const r = await fetch('/api/override-log');
+  const entries = await r.json();
+  renderLog(entries);
+}
+
+function renderLog(entries) {
+  const el = document.getElementById('log-entries');
+  if (!entries.length) {
+    el.innerHTML = '<div class="log-empty">No override entries yet.</div>';
+    return;
+  }
+  let html = `<table class="log-table"><tr>
+    <th>Timestamp</th><th>Analyst</th><th>Session</th><th>Field</th><th>Original</th><th>Reason</th></tr>`;
+  entries.forEach(e => {
+    html += `<tr>
+      <td>${e.timestamp}</td><td>${e.analyst}</td><td>${e.session}</td>
+      <td>${e.changed_field}</td><td>${e.original_flag}</td><td>${e.reason}</td></tr>`;
+  });
+  html += '</table>';
+  el.innerHTML = html;
+}
+
+document.getElementById('log-submit-btn').addEventListener('click', async () => {
+  const body = {
+    analyst: document.getElementById('log-analyst').value.trim(),
+    session: document.getElementById('log-session').value.trim(),
+    changed_field: document.getElementById('log-field').value.trim(),
+    original_flag: document.getElementById('log-original').value.trim(),
+    reason: document.getElementById('log-reason').value.trim(),
+  };
+  const alertEl = document.getElementById('log-alert');
+  const r = await fetch('/api/override-log', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(body),
+  });
+  if (r.ok) {
+    alertEl.className = 'alert success';
+    alertEl.textContent = '✓ Override entry logged.';
+    alertEl.style.display = 'block';
+    ['log-analyst','log-session','log-field','log-original','log-reason'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    loadLog();
+  } else {
+    const err = await r.json();
+    alertEl.className = 'alert error';
+    alertEl.textContent = '✗ ' + (err.description || 'Error');
+    alertEl.style.display = 'block';
+  }
+});
+
+// ── Trend Chart ────────────────────────────────────────────────────────────
+function buildTrendChart() {
+  const prov = DATA.province;
+  const years = Object.keys(prov.annual_count).sort();
+  const counts = years.map(y => prov.annual_count[y]);
+  const has = years.map(y => prov.annual_ha[y]);
+
+  const ctx = document.getElementById('trend-chart').getContext('2d');
+  trendChart = new Chart(ctx, {
+    data: {
+      labels: years,
+      datasets: [
+        {
+          type: 'bar', label: 'Hectares burned',
+          data: has, backgroundColor: 'rgba(192,57,43,0.18)',
+          borderColor: 'rgba(192,57,43,0.5)', borderWidth: 1,
+          yAxisID: 'yHa',
+        },
+        {
+          type: 'line', label: 'Fire count',
+          data: counts, borderColor: '#2f6fa8', backgroundColor: 'rgba(47,111,168,0.08)',
+          tension: 0.3, pointRadius: 3, yAxisID: 'yCt',
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { font: { size: 11 } } },
+        annotation: {},
+        tooltip: { mode: 'index', intersect: false },
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 } } },
+        yHa: { position: 'left', title: { display: true, text: 'Hectares', font: { size: 10 } },
+               ticks: { font: { size: 10 }, callback: v => v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v } },
+        yCt: { position: 'right', grid: { drawOnChartArea: false },
+               title: { display: true, text: 'Fire count', font: { size: 10 } },
+               ticks: { font: { size: 10 } } },
+      }
+    }
+  });
+
+  // Distribution story
+  const prov2 = DATA.province;
+  document.getElementById('dist-story').innerHTML =
+    `The top <b>1% of fires</b> (by size) account for approximately <b>${prov2.top1_share}%</b> of all hectares burned across the FPA 2006–2025. ` +
+    `The median fire is only <b>${prov2.median_ha} ha</b> — so a bare "average fire size" is misleading. ` +
+    `Fire size is always reported as median + 90th percentile + total. <em>FPA-only scope.</em>`;
+}
+
+function buildRegionTrendSelector() {
+  const sel = document.getElementById('region-trend-sel');
+  Object.keys(DATA.regions).forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r; opt.textContent = r;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', () => buildRegionTrend(sel.value));
+  buildRegionTrend(sel.value);
+}
+
+function buildRegionTrend(region) {
+  const rd = DATA.regions[region];
+  const years = Object.keys(rd.annual_ha).sort();
+  const has = years.map(y => rd.annual_ha[y]);
+  const meanLine = years.map(() => rd.mean_h);
+
+  const ctx = document.getElementById('region-trend-chart').getContext('2d');
+  if (regionTrendChart) regionTrendChart.destroy();
+  regionTrendChart = new Chart(ctx, {
+    data: {
+      labels: years,
+      datasets: [
+        {
+          type: 'bar', label: 'Annual ha',
+          data: has, backgroundColor: 'rgba(192,57,43,0.25)', borderColor: '#c0392b', borderWidth: 1,
+        },
+        {
+          type: 'line', label: '20-yr mean ha',
+          data: meanLine, borderColor: '#888', borderDash: [4,4],
+          pointRadius: 0, borderWidth: 1.5, tension: 0,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { size: 11 } } }, tooltip: { mode: 'index', intersect: false } },
+      scales: {
+        x: { ticks: { font: { size: 10 } } },
+        y: { ticks: { font: { size: 10 }, callback: v => v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v } },
+      }
+    }
+  });
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+    document.querySelectorAll('.tabpanel').forEach(p => p.classList.remove('on'));
+    tab.classList.add('on');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('on');
+    if (tab.dataset.tab === 'log') loadLog();
+  });
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function fmtHa(ha) {
+  if (ha >= 1e6) return (ha/1e6).toFixed(2) + 'M ha';
+  if (ha >= 1e3) return (ha/1e3).toFixed(1) + 'k ha';
+  return ha.toFixed(0) + ' ha';
+}
+
+const LEVER_LABELS = {
+  detection: 'Detection & suppression reach',
+  prevention: 'Prevention (bans, education, restrictions)',
+  both: 'Both prevention AND detection/suppression',
+};
+
+function getLever(rd) {
+  if (rd.lightning_pct >= 55) return 'detection';
+  if (rd.human_pct >= 75) return 'prevention';
+  return 'both';
+}
+
+boot();
+</script>
+</body>
+</html>

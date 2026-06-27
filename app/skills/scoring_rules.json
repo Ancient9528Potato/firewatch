@@ -1,0 +1,112 @@
+{
+  "_note": "Scoring rules for the recommendation skill. Read by recommendation.py; never guessed. Weights sum to 1.0.",
+
+  "dimensions": {
+    "hectares_ratio": {
+      "weight": 0.40,
+      "field": "ratio_h",
+      "description": "Recent-3-yr mean annual ha vs 20-yr mean. Primary signal per spec §6 and Changelog #3.",
+      "_why_primary": "The 2023–2025 crisis is in area burned, not fire count — 9/10 areas above norm on ha, 0/10 on count. Hectares carry the signal."
+    },
+    "count_ratio": {
+      "weight": 0.15,
+      "field": "ratio_c",
+      "description": "Recent-3-yr mean annual count vs 20-yr mean. Shown separately per spec §6.",
+      "_why_lower": "Count is near-norm province-wide 2023–2025; hectares carry the signal. But count matters for ignition-volume areas."
+    },
+    "cause_lever": {
+      "weight": 0.30,
+      "field": ["lightning_pct", "human_pct"],
+      "description": "Interacts differently with deployment vs prevention lists. See lever_modifier table.",
+      "_why_30pct": "Cause mix is the primary split between the two decision levers (crew positioning vs prevention effort). High weight because it directly determines which of the two lists an area belongs on."
+    },
+    "response_lag": {
+      "weight": 0.15,
+      "field": "lag_med",
+      "description": "Median REPORTED_DATE → FIRE_FIGHTING_START_DATE lag in hours. Longer lag = higher deployment priority.",
+      "low_coverage_penalty": 0.5,
+      "_penalty_note": "If lag_cov < 50%, multiply this dimension's contribution by 0.5 to discount the unreliable estimate.",
+      "_coverage_field": "lag_cov"
+    }
+  },
+
+  "lever_modifier": {
+    "_note": "Applied to the cause_lever dimension weight. Deployment and prevention lists use opposite polarities.",
+    "detection": {
+      "condition": "lightning_pct >= 55",
+      "deployment_multiplier": 1.0,
+      "prevention_multiplier": 0.0,
+      "label": "Detection & suppression reach"
+    },
+    "prevention": {
+      "condition": "human_pct >= 75",
+      "deployment_multiplier": 0.0,
+      "prevention_multiplier": 1.0,
+      "label": "Prevention (bans, education, restrictions)"
+    },
+    "both": {
+      "condition": "otherwise",
+      "deployment_multiplier": 0.5,
+      "prevention_multiplier": 0.5,
+      "label": "Both prevention AND detection/suppression"
+    }
+  },
+
+  "composite_score_formula": {
+    "_description": "score = (ratio_h_norm * 0.40) + (ratio_c_norm * 0.15) + (lever_score * 0.30) + (lag_norm * 0.15)",
+    "_normalisation": "Each dimension is normalised to [0, 1] across the 10 regions before weighting. ratio capped at 8× before normalisation to prevent one extreme year collapsing the rest.",
+    "ratio_cap": 8.0
+  },
+
+  "output_structure": {
+    "deployment_list": {
+      "title": "DEPLOYMENT PRIORITY (Initial Attack crew / air tanker pre-positioning)",
+      "ranked_by": "deployment_score descending",
+      "show_per_entry": ["composite_score", "ratio_h", "lag_med", "lever_label", "one_sentence_read"]
+    },
+    "prevention_list": {
+      "title": "PREVENTION PRIORITY (fire bans · public education · industry restrictions)",
+      "ranked_by": "prevention_score descending",
+      "show_per_entry": ["composite_score", "ratio_h", "human_pct", "lever_label", "one_sentence_read"]
+    },
+    "unflagged_section": {
+      "title": "AREAS NOT FLAGGED ON EITHER METRIC",
+      "content": "list with ratio_h and ratio_c"
+    }
+  },
+
+  "override_log_schema": {
+    "_note": "Immutable append-only log. Every change to the recommendation requires an entry. No log = no change.",
+    "required_fields": ["timestamp", "analyst", "session", "original_rank", "changed_field", "reason"],
+    "reason_min_chars": 10,
+    "threshold_change_fields": ["original_threshold", "new_threshold", "reason"],
+    "immutability": "Entries may not be edited or deleted. Each correction creates a new entry referencing the prior one."
+  },
+
+  "disclosure": {
+    "scope": "FPA-only — excludes Mutual Aid fires outside the Forest Protection Area. Any total is an FPA total, not all-Alberta.",
+    "baseline": "20-yr mean annual (2006–2025). Flag threshold 1.3× (analyst-adjustable with logged reason).",
+    "human_in_the_loop": "The dashboard surfaces the signal; the analyst makes and owns the recommendation to the Director of Operations."
+  },
+
+  "must_never_produce": [
+    "causal language ('causes'/'drives') — use 'associated with'",
+    "any dollar or cost figure (no cost field exists)",
+    "a forecast ('next season will...')",
+    "a climate-attribution claim (no FWI / climate series)",
+    "an FPA total presented as all-Alberta",
+    "a position on full-suppression vs managed-fire policy",
+    "a recommendation without the analyst decision block and override log schema"
+  ],
+
+  "selftest_oracle": {
+    "_note": "recommendation.py --selftest must verify these properties.",
+    "weights_sum_to_1": true,
+    "deployment_top_not_calgary": true,
+    "_calgary_note": "Calgary is almost entirely human-caused small fires (94.1% human, 5,179 ha total). It should rank low on deployment.",
+    "fort_mcmurray_deployment_high": true,
+    "_fm_note": "Fort McMurray is 73.7% lightning with the highest p90 (47.3 ha). Should rank high for deployment.",
+    "lac_la_biche_prevention_high": true,
+    "_ll_note": "Lac La Biche is 28.2% incendiary + 69.5% human. Should rank high for prevention."
+  }
+}

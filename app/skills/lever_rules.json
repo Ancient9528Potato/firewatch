@@ -1,0 +1,71 @@
+{
+  "_note": "Cause-lever classification rules for explain-flag. Read by explain_flag.py; never guessed.",
+
+  "human_related_definition": {
+    "_rule": "There is no pre-grouped 'Human vs Lightning'. Define and state explicitly on every view.",
+    "human_related": "every GENERAL_CAUSE EXCEPT the four excluded causes below",
+    "excluded_from_human": ["Lightning", "Undetermined", "Under Investigation", "Restart"],
+    "_source": "data-guard/references/schema.json → human_related_definition"
+  },
+
+  "lever_classification": {
+    "_rule": "Classify lever from lightning_pct and human_pct in data.json. State the definition wherever the lever is shown.",
+    "detection": {
+      "condition": "lightning_pct >= 55",
+      "label": "Detection & suppression reach",
+      "plain_english": "lightning-dominated — the lever is detection speed and air-tanker reach, not public prevention",
+      "recommendation_weight": "high for deployment, zero for prevention"
+    },
+    "prevention": {
+      "condition": "human_pct >= 75",
+      "label": "Prevention (bans, education, restrictions)",
+      "plain_english": "overwhelmingly human-caused — mostly small fires; the lever is prevention, not heavy suppression",
+      "recommendation_weight": "zero for deployment, high for prevention"
+    },
+    "both": {
+      "condition": "otherwise",
+      "label": "Both prevention AND detection/suppression",
+      "plain_english": "lightning and human causes are both material — both detection reach AND prevention move the needle",
+      "recommendation_weight": "moderate for both deployment and prevention"
+    }
+  },
+
+  "escape_year_threshold_multiplier": 2.0,
+  "_escape_note": "An escape year is defined as: region's annual_ha >= 2× that region's own mean_h. Not a province-wide threshold.",
+
+  "null_share_display": {
+    "_rule": "Always show null shares when discussing cause-detail fields. Never silently drop blanks.",
+    "ACTIVITY_CLASS": {
+      "display_as": "ACTIVITY_CLASS {fill_pct}% filled",
+      "province_fill_pct": 39.4,
+      "_source": "100 - ac_null from data.json (ac_null = null share %)"
+    },
+    "TRUE_CAUSE": {
+      "display_as": "TRUE_CAUSE {fill_pct}% filled",
+      "province_fill_pct": 47.5,
+      "_source": "100 - tc_null from data.json"
+    },
+    "low_coverage_warning_threshold": 50,
+    "_low_note": "If a region's fill % is below 50%, note the limited reliability of any breakdown using that field."
+  },
+
+  "response_time": {
+    "fields": ["REPORTED_DATE", "FIRE_FIGHTING_START_DATE"],
+    "coverage_field": "lag_cov",
+    "_coverage_note": "lag_cov in data.json is the % of fires with FIRE_FIGHTING_START_DATE filled (~71% province-wide).",
+    "low_coverage_threshold": 50,
+    "disclosure_template": "on {lag_cov}% of fires with the field filled (stretch field; gap disclosed)",
+    "low_coverage_note": "Coverage below 50% — lag estimate has limited reliability for this area."
+  },
+
+  "human_in_the_loop_footer": "This synthesis surfaces the signal. The analyst makes and owns the deployment / prevention recommendation. Any override of this flag logs who, the original flag, and why — no log, no change. FPA-only scope; cost and forecast out of scope.",
+
+  "must_never_say": [
+    "causes (use 'associated with')",
+    "drives (use 'associated with')",
+    "next season will (this is a historical record)",
+    "any dollar or cost figure",
+    "a position on full-suppression vs managed-fire policy",
+    "an FPA total presented as all-Alberta"
+  ]
+}
